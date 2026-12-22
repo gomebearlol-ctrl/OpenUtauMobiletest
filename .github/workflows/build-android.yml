@@ -5,7 +5,6 @@ on:
     branches: [ main, develop, dev ]
   pull_request:
     branches: [ main ]
-  workflow_dispatch:
 
 jobs:
   build-android:
@@ -47,23 +46,26 @@ jobs:
           echo "Found: $CSPROJ | TFM: $TFM | SDK: ${VER}.x"
 
       - name: Install Android Workload for Project
-        # This restores ONLY the android workload for the specific .csproj, 
-        # not the entire solution (which would include macos)
         run: |
           dotnet workload restore "${{ steps.detect.outputs.csproj }}" \
             -p:TargetFrameworks="${{ steps.detect.outputs.tfm }}" \
             --force
+
+      - name: Fix Legacy Android AOT RIDs
+        run: |
+          find . -type f \( -name "*.csproj" -o -name "*.props" \) \
+            -exec sed -i 's/android-aot-/android-/g' {} +
 
       - name: Build Android APK
         # Publish ONLY the Android .csproj, forcing -f to ignore other frameworks
         run: |
           dotnet publish "${{ steps.detect.outputs.csproj }}" \
             -f "${{ steps.detect.outputs.tfm }}" \
-            -p:TargetFrameworks="${{ steps.detect.outputs.tfm }}" \
+            -c Release \
+            -r android-arm64 \
             -p:AndroidPackageFormat=apk \
             -p:AcceptAndroidSDKLicenses=True \
-            -c Release \
-            /p:RuntimeIdentifier=android-aot-arm64
+            -p:RunAOTCompilation=false
 
       - name: Publish APK
         run: |
@@ -72,8 +74,8 @@ jobs:
           # Find the published APK (might be signed or unsigned)
           find . -name "*.apk" -maxdepth 3 2>/dev/null | head -5 >> publish_list.txt
           # Try to copy the most relevant APK
-          if [ -f "OpenUtauMobile.Android/bin/Release/android-aot-arm64/publish/*.apk" ]; then
-            cp OpenUtauMobile.Android/bin/Release/android-aot-arm64/publish/*.apk ./publish/
+          if [ -f "OpenUtauMobile.Android/bin/Release/android-arm64/publish/*.apk" ]; then
+            cp OpenUtauMobile.Android/bin/Release/android-arm64/publish/*.apk ./publish/
           elif [ -f "bin/Release/*-Signed.apk" ]; then
             cp bin/Release/*-Signed.apk ./publish/
           fi
