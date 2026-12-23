@@ -1,19 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using OpenUtau.Classic;
-using OpenUtau.Core.Ustx;
-using OpenUtau.Core.Util;
 using Serilog;
 
-namespace OpenUtaire.Core.Classic.Vocaloid4 {
+namespace OpenUtau.Core.Classic.Vocaloid4 {
     /// <summary>
     /// Vocaloid 4 voicebank singer implementation.
     /// Parses .ddb, .ddi, and .vvd voicebank files from Vocaloid 4.
     /// </summary>
-    class Vocaloid4Singer : USinger {
+    class Vocaloid4Singer : ClassicSinger {
+        private readonly List<string> vocaloidErrors = new List<string>();
+
         // Voice parameters extracted from .ddi file
         public float Pitch { get; set; } = 0.5f;
         public float Amplitude { get; set; } = 0.8f;
@@ -42,61 +41,55 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
         public string DdiPath { get; set; }
         public string VvdPath { get; set; }
 
-        public Vocaloid4Singer(Voicebank voicebank) {
-            // Initialize errors before loading
-            errors = new List<string>();
-
-            // Store file paths
-            BasePath = voicebank.BasePath;
+        public Vocaloid4Singer(Voicebank voicebank) : base(voicebank) {
             DdbPath = Path.Combine(BasePath, "Yuki_V4_Natural.ddb");
             DdiPath = Path.Combine(BasePath, "Yuki_V4_Natural.ddi");
             VvdPath = Path.Combine(BasePath, "Yuki_V4_Natural.vvd");
 
-            // Load voicebank data
             LoadVoicebankData();
 
-            // Set singer identity
-            Id = voicebank.Id;
-            Name = voicebank.Name ?? "Vocaloid 4";
-            SingerType = USingerType.Vocaloid4;
-            Voice = "Vocaloid 4";
-            Location = voicebank.Location;
-            Author = voicebank.Author ?? "Yamaha";
-            Version = voicebank.Version;
-            OtherInfo = "Vocaloid 4 voicebank (.ddb, .ddi, .vvd)";
+            if (string.IsNullOrEmpty(voicebank.Name)) {
+                voicebank.Name = "Vocaloid 4";
+            }
+            if (string.IsNullOrEmpty(voicebank.Author)) {
+                voicebank.Author = "Yamaha";
+            }
+            if (string.IsNullOrEmpty(voicebank.Voice)) {
+                voicebank.Voice = "Vocaloid 4";
+            }
+            if (string.IsNullOrEmpty(voicebank.OtherInfo)) {
+                voicebank.OtherInfo = "Vocaloid 4 voicebank (.ddb, .ddi, .vvd)";
+            }
         }
 
         private void LoadVoicebankData() {
-            // Try to load .ddi file for parameter settings
             if (File.Exists(DdiPath)) {
                 try {
                     LoadDdiParameters(DdiPath);
                     Log.Information($"Loaded Vocaloid 4 DDI parameters from {DdiPath}");
                 } catch (Exception ex) {
                     Log.Warning($"Failed to load DDI: {ex.Message}");
-                    errors.Add($"Failed to load DDI: {ex.Message}");
+                    vocaloidErrors.Add($"Failed to load DDI: {ex.Message}");
                 }
             } else {
-                errors.Add($"DDI file not found: {DdiPath}");
+                vocaloidErrors.Add($"DDI file not found: {DdiPath}");
             }
 
-            // Try to load .vvd file for additional voice data
             if (File.Exists(VvdPath)) {
                 try {
                     LoadVvdData(VvdPath);
                     Log.Information($"Loaded VVD data from {VvdPath}");
                 } catch (Exception ex) {
                     Log.Warning($"Failed to load VVD: {ex.Message}");
-                    errors.Add($"Failed to load VVD: {ex.Message}");
+                    vocaloidErrors.Add($"Failed to load VVD: {ex.Message}");
                 }
             } else {
-                errors.Add($"VVD file not found: {VvdPath}");
+                vocaloidErrors.Add($"VVD file not found: {VvdPath}");
             }
 
-            // .ddb is typically large (hundreds of MB); store path and note availability
             DdbPath = Path.Combine(BasePath, "Yuki_V4_Natural.ddb");
             if (!File.Exists(DdbPath)) {
-                errors.Add($"DBB file not found: {DdbPath}");
+                vocaloidErrors.Add($"DBB file not found: {DdbPath}");
             }
         }
 
@@ -116,7 +109,7 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
         private void LoadVvdData(string path) {
             try {
                 var content = File.ReadAllText(path, Encoding.GetEncoding("shift_jis"));
-                if (content.Contains("8S^8") || content.Contains("LUY") || 
+                if (content.Contains("8S^8") || content.Contains("LUY") ||
                     content.Contains("VUS") || content.Contains("SHNO")) {
                     Log.Debug("VVD file contains Vocaloid 4 encoding patterns");
                 }
@@ -125,9 +118,10 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
             }
         }
 
-        public override IList<string> Errors => errors;
+        public override IList<string> Errors => vocaloidErrors.Count > 0 ? vocaloidErrors : base.Errors;
 
         public override void FreeMemory() {
+            base.FreeMemory();
             Log.Information($"Freeing memory for Vocaloid 4 singer {Id}");
         }
     }
