@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using OpenUtau.Classic;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using Serilog;
@@ -42,10 +43,14 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
         public string VvdPath { get; set; }
 
         public Vocaloid4Singer(Voicebank voicebank) {
+            // Initialize errors before loading
+            errors = new List<string>();
+
             // Store file paths
-            DdbPath = Path.Combine(voicebank.BasePath, "Yuki_V4_Natural.ddb");
-            DdiPath = Path.Combine(voicebank.BasePath, "Yuki_V4_Natural.ddi");
-            VvdPath = Path.Combine(voicebank.BasePath, "Yuki_V4_Natural.vvd");
+            BasePath = voicebank.BasePath;
+            DdbPath = Path.Combine(BasePath, "Yuki_V4_Natural.ddb");
+            DdiPath = Path.Combine(BasePath, "Yuki_V4_Natural.ddi");
+            VvdPath = Path.Combine(BasePath, "Yuki_V4_Natural.vvd");
 
             // Load voicebank data
             LoadVoicebankData();
@@ -55,14 +60,10 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
             Name = voicebank.Name ?? "Vocaloid 4";
             SingerType = USingerType.Vocaloid4;
             Voice = "Vocaloid 4";
-            BasePath = voicebank.BasePath;
             Location = voicebank.Location;
             Author = voicebank.Author ?? "Yamaha";
             Version = voicebank.Version;
             OtherInfo = "Vocaloid 4 voicebank (.ddb, .ddi, .vvd)";
-
-            // Initialize errors
-            errors = new List<string>();
         }
 
         private void LoadVoicebankData() {
@@ -93,31 +94,18 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
             }
 
             // .ddb is typically large (hundreds of MB); store path and note availability
-            DdbPath = Path.Combine(voicebank.BasePath, "Yuki_V4_Natural.ddb");
+            DdbPath = Path.Combine(BasePath, "Yuki_V4_Natural.ddb");
             if (!File.Exists(DdbPath)) {
                 errors.Add($"DBB file not found: {DdbPath}");
             }
         }
 
         private void LoadDdiParameters(string path) {
-            // Read the .ddi file structure
-            // Signature: "DBSe" at offset 0x10
-            // Contains voice parameters: Pitch, Amplitude, Jitter, Shimmer, NHR, etc.
-            // Phoneme categories: UnvoicedPlosives, VoicedPlosives, etc.
-            
             try {
                 var content = File.ReadAllBytes(path);
-                // Parse basic structure - look for parameter patterns
-                // Full reverse engineering of .ddi format needed for complete parsing
-                
-                // Simple detection: check if file has expected structure
                 if (content.Length > 8) {
-                    // Check for "DBSe" signature at offset 8 (after 4 zero bytes)
-                    // bytes 8-11 should be "DBSe" = 0x44 0x42 0x53 0x65
                     if (content[8] == 0x44 && content[9] == 0x42 && content[10] == 0x53 && content[11] == 0x65) {
                         Log.Debug("Valid Vocaloid 4 .ddi signature detected");
-                        // Parse parameters from the file - simplified for now
-                        // Full parameter extraction would require understanding the complete .ddi format
                     }
                 }
             } catch (Exception ex) {
@@ -126,22 +114,18 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
         }
 
         private void LoadVvdData(string path) {
-            // .vvd file contains encoded voice/phoneme data
-            // Format appears to be text with special encoding like: "8S^8 ' 8LUY[VUS^ LSHNO[V LUSY_8..."
             try {
                 var content = File.ReadAllText(path, Encoding.GetEncoding("shift_jis"));
-                // Look for Vocaloid 4 specific patterns
                 if (content.Contains("8S^8") || content.Contains("LUY") || 
                     content.Contains("VUS") || content.Contains("SHNO")) {
                     Log.Debug("VVD file contains Vocaloid 4 encoding patterns");
-                    // Parse phoneme/voice data - full parsing requires understanding the encoding
                 }
             } catch {
                 // VVD parsing failure is not critical for basic operation
             }
         }
 
-        public override IList<string> Errors { get; set; }
+        public override IList<string> Errors => errors;
 
         public override void FreeMemory() {
             Log.Information($"Freeing memory for Vocaloid 4 singer {Id}");
