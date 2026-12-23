@@ -111,7 +111,7 @@ namespace OpenUtau.Classic {
                 var vvdFile = Path.Combine(dir, "Yuki_V4_Natural.vvd");
                 if (File.Exists(ddiFile) && File.Exists(vvdFile)) {
                     voicebank.SingerType = USingerType.Vocaloid4;
-                } else if (File.Exists(charFile)) {
+                } else if (File.Exists(yamlFile)) {
                     voicebank.SingerType = USingerType.Vocaloid;
                 }
             }
