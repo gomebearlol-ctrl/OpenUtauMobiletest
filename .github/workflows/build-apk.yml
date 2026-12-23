@@ -1,71 +1,59 @@
-name: Build OpenUtau Mobile V2 Android APK
+name: Build OpenUtauMobile Android APK
 
 on:
   push:
-    branches: [ main, develop, dev ]
-  pull_request:
-    branches: [ main ]
+    branches: [ dev ]
+  workflow_dispatch:
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
-    env:
-      ANDROID_API_LEVEL: 35
-      ANDROID_BUILD_TOOLS: "35.0.2"
-      DOTNET_VERSION: "10.0"
-      APP_NAME: OpenUtauMobile
-      ANDROID_ARCH: arm64-v8a
+    timeout-minutes: 90
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v4
 
-      - name: Setup .NET
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up .NET 11
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            ${{ env.DOTNET_VERSION }}
-            8.0.x
-            9.0.x
+          dotnet-version: '11.0.x'
 
-      - name: Install Android SDK
-        uses: actions/setup-android@v3
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          build-tools: ${{ env.ANDROID_BUILD_TOOLS }}
+      - name: Install Android Workload
+        run: dotnet workload install android
 
-      - name: Install additional tools
+      - name: Fix Legacy AOT Settings & Clean Cache
         run: |
-          # Platform-tools come with the Android SDK
-          echo "Android SDK tools installed via actions/setup-android"
+          find . -type f \( -name "*.csproj" -o -name "*.props" \) \
+            -exec sed -i 's/android-aot-/android-/g' {} + \
+            -exec sed -i '/<RunAOTCompilation>/d' {} +
+          rm -rf OpenUtauMobile-dev/**/obj OpenUtauMobile-dev/**/bin
 
-      - name: Restore .NET dependencies
+      - name: Restore & Build Android APK
         run: |
-          dotnet restore OpenUtauMobile-dev/OpenUtauMobile.sln
+          CSPROJ="OpenUtauMobile-dev/OpenUtauMobile.Android/OpenUtauMobile.Android.csproj"
 
-      - name: Build Android APK
-        run: |
-          cd OpenUtauMobile-dev
-          dotnet build OpenUtauMobile.Android/OpenUtauMobile.Android.csproj \
+          dotnet restore "$CSPROJ" \
+            -r android-arm64 \
+            -p:AcceptAndroidSDKLicenses=True
+
+          dotnet publish "$CSPROJ" \
+            -f net11.0-android37.0 \
             -c Release \
-            -r android-aot-arm64 \
-            --self-contained false \
-            /p:AndroidAdditionalArguments="--android-platform android-${{ env.ANDROID_API_LEVEL }}"
+            -r android-arm64 \
+            --no-restore \
+            -p:AndroidPackageFormat=apk \
+            -p:AcceptAndroidSDKLicenses=True \
+            -p:PublishReadyToRun=false \
+            /clp:ErrorsOnly
 
-          dotnet publish OpenUtauMobile.Android/OpenUtauMobile.Android.csproj \
-            -c Release \
-            -r android-aot-arm64 \
-            --self-contained false \
-            -o ./publish
-
-          ls ./publish/*.apk
-
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: openutau-v2-apk
-          path: OpenUtauMobile-dev/publish/*.apk
+          name: OpenUtauMobile-Android-APK
+          path: '**/bin/Release/**/*.apk'
