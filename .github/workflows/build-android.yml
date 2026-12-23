@@ -32,9 +32,7 @@ jobs:
           find . -type f \( -name "*.csproj" -o -name "*.props" \) \
             -exec sed -i 's/android-aot-/android-/g' {} + \
             -exec sed -i '/<RunAOTCompilation>/d' {} +
-          rm -rf OpenUtauMobile-dev/OpenUtauMobile/Services/NoteExtraction
-          rm -f OpenUtauMobile-dev/OpenUtauMobile/ViewModels/NoteExtractionPopupViewModel.cs
-          rm -f OpenUtauMobile-dev/OpenUtauMobile/Views/NoteExtractionPopup*
+          find OpenUtauMobile-dev/OpenUtauMobile -iname "*NoteExtraction*" -exec rm -rf {} +
           sed -i '/NoteExtraction/d' OpenUtauMobile-dev/OpenUtauMobile/ViewModels/EditorViewModel.cs
           sed -i 's/noteExtraction/((dynamic)new ExpandoNoOp())/g' OpenUtauMobile-dev/OpenUtauMobile/ViewModels/EditorViewModel.FloatingToolbar.cs
           printf 'using System.Dynamic;\nusing System.Threading.Tasks;\nnamespace OpenUtauMobile.ViewModels { public class ExpandoNoOp : DynamicObject { public override bool TryInvokeMember(InvokeMemberBinder b, object?[]? a, out object? r) { r = Task.CompletedTask; return true; } } }\n' > OpenUtauMobile-dev/OpenUtauMobile/ViewModels/ExpandoNoOp.cs
