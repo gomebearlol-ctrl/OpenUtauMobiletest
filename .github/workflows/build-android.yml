@@ -23,15 +23,15 @@ jobs:
         id: ver
         run: |
           CSPROJ=$(find . -name "OpenUtauMobile.Android.csproj" | head -n 1)
-          TFM=$(grep -oE 'net[0-9]+\.0-android[0-9.]*' "$CSPROJ" | head -n 1)
+          TFM=$(grep -oE 'net[0-9]+\.0-android' "$CSPROJ" | head -n 1)
           MAJOR=$(echo "$TFM" | grep -oE '[0-9]+\.0')
           echo "csproj=$CSPROJ" >> $GITHUB_OUTPUT
           echo "tfm=$TFM" >> $GITHUB_OUTPUT
-          echo "major=$MAJOR" >> $GITHUB_OUTPUT
+          echo "major=${MAJOR}.x" >> $GITHUB_OUTPUT
           echo "sdk=${MAJOR}.x" >> $GITHUB_OUTPUT
           echo "Found $CSPROJ | TFM: $TFM | SDK: ${MAJOR}.x"
 
-      - name: Set up .NET SDK (Block .NET 11 roll-forward)
+      - name: Set up .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ steps.ver.outputs.sdk }}
@@ -40,7 +40,7 @@ jobs:
         run: |
           find . -name "global.json" -delete
           INSTALLED_SDK=$(dotnet --list-sdks | grep "^${{ steps.ver.outputs.major }}" | tail -n 1 | awk '{print $1}')
-          printf '{"sdk":{"version":"%s","rollForward":"latestPatch"}}\n' "$INSTALLED_SDK" > global.json
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}' "$INSTALLED_SDK" > global.json
           dotnet --version
           dotnet workload install android
 
