@@ -19,50 +19,38 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Detect Android Project & SDK Version
-        id: ver
-        run: |
-          CSPROJ="OpenUtauMobile-dev/OpenUtauMobile.Android.csproj"
-          TFM=$(grep -oE 'net[0-9]+\.0-android' "$CSPROJ" | head -n 1)
-          MAJOR=$(echo "$TFM" | grep -oE '[0-9]+\.0' | head -n 1 | grep -oE '[0-9]+')
-          echo "csproj=$CSPROJ" >> $GITHUB_OUTPUT
-          echo "tfm=$TFM" >> $GITHUB_OUTPUT
-          echo "major=${MAJOR}.x" >> $GITHUB_OUTPUT
-          echo "sdk=${MAJOR}.x" >> $GITHUB_OUTPUT
-          echo "Found $CSPROJ | TFM: $TFM | SDK: ${MAJOR}.x"
-
-      - name: Set up .NET SDK (Block .NET 11 roll-forward)
+      - name: Set up .NET 11
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: ${{ steps.ver.outputs.sdk }}
+          dotnet-version: '11.0.x'
 
-      - name: Lock SDK & Install Android Workload
+      - name: Install Android Workload
+        run: dotnet workload install android
+
+      - name: Fix Legacy AOT Settings & Clean Cache
         run: |
-          find . -name "global.json" -delete
-          INSTALLED_SDK=$(dotnet --list-sdks | grep "^${{ steps.ver.outputs.major }}" | tail -n 1 | awk '{print $1}')
-          printf '{"sdk":{"version":"%s","rollForward":"disable"}}' "$INSTALLED_SDK" > global.json
-          dotnet --version
-          dotnet workload install android
-
-      - name: Clean, Restore & Build Android APK
-        run: |
-          CSPROJ="OpenUtauMobile-dev/OpenUtauMobile.Android.csproj"
-          TFM="${{ steps.ver.outputs.tfm }}"
-
+          find . -type f \( -name "*.csproj" -o -name "*.props" \) \
+            -exec sed -i 's/android-aot-/android-/g' {} + \
+            -exec sed -i '/<RunAOTCompilation>/d' {} +
           rm -rf OpenUtauMobile-dev/**/obj OpenUtauMobile-dev/**/bin
+
+      - name: Restore & Build Android APK
+        run: |
+          CSPROJ="OpenUtauMobile-dev/OpenUtauMobile.Android/OpenUtauMobile.Android.csproj"
 
           dotnet restore "$CSPROJ" \
             -r android-arm64 \
-            -p:TargetFramework="$TFM" \
             -p:AcceptAndroidSDKLicenses=True
 
           dotnet publish "$CSPROJ" \
-            -f "$TFM" \
+            -f net11.0-android37.0 \
             -c Release \
             -r android-arm64 \
             --no-restore \
             -p:AndroidPackageFormat=apk \
-            -p:AcceptAndroidSDKLicenses=True
+            -p:AcceptAndroidSDKLicenses=True \
+            -p:PublishReadyToRun=false \
+            /clp:ErrorsOnly
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
