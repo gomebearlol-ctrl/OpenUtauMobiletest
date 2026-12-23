@@ -10,13 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
-    env:
-      ANDROID_API_LEVEL: 35
-      ANDROID_BUILD_TOOLS: "35.0.2"
-      DOTNET_VERSION: "11.0"
-      APP_NAME: OpenUtauMobile
-      ANDROID_ARCH: arm64-v8a
-
     steps:
       - uses: actions/checkout@v4
 
@@ -29,40 +22,40 @@ jobs:
       - name: Detect Android Project & SDK Version
         id: ver
         run: |
-          CSPROJ="OpenUtauMobile-dev/OpenUtauMobile.Android.csproj"
-          TFM=$(grep -oE 'net[0-9]+\.0-android' "$CSPROJ" | head -n 1)
+          CSPROJ=$(find . -name "OpenUtauMobile.Android.csproj" | head -n 1)
+          TFM=$(grep -oE 'net[0-9]+\.0-android[0-9.]*' "$CSPROJ" | head -n 1)
           MAJOR=$(echo "$TFM" | grep -oE '[0-9]+\.0')
           echo "csproj=$CSPROJ" >> $GITHUB_OUTPUT
           echo "tfm=$TFM" >> $GITHUB_OUTPUT
+          echo "major=$MAJOR" >> $GITHUB_OUTPUT
           echo "sdk=${MAJOR}.x" >> $GITHUB_OUTPUT
-          echo "Project requires exact SDK: ${MAJOR}.x ($TFM)"
+          echo "Found $CSPROJ | TFM: $TFM | SDK: ${MAJOR}.x"
 
       - name: Set up .NET SDK (Block .NET 11 roll-forward)
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ steps.ver.outputs.sdk }}
 
-      - name: Lock SDK & Prevent .NET 11 Roll-Forward
+      - name: Lock SDK & Install Android Workload
         run: |
-          INSTALLED_SDK=$(dotnet --list-sdks | grep "^${{ steps.ver.outputs.sdk%.* }}" | tail -n 1 | awk '{print $1}')
-          printf '{"sdk":{"version":"%s","rollForward":"disable"}}' "$INSTALLED_SDK" > global.json
+          find . -name "global.json" -delete
+          INSTALLED_SDK=$(dotnet --list-sdks | grep "^${{ steps.ver.outputs.major }}" | tail -n 1 | awk '{print $1}')
+          printf '{"sdk":{"version":"%s","rollForward":"latestPatch"}}\n' "$INSTALLED_SDK" > global.json
           dotnet --version
+          dotnet workload install android
 
       - name: Clean, Restore & Build Android APK
         run: |
           CSPROJ="OpenUtauMobile-dev/OpenUtauMobile.Android.csproj"
           TFM="${{ steps.ver.outputs.tfm }}"
-          
-          # Clean obj/bin folders to prevent stale assets.json
+
           rm -rf OpenUtauMobile-dev/**/obj OpenUtauMobile-dev/**/bin
-          
-          # Restore with identical -r and -f flags as publish
+
           dotnet restore "$CSPROJ" \
             -r android-arm64 \
             -p:TargetFramework="$TFM" \
             -p:AcceptAndroidSDKLicenses=True
-          
-          # Publish with --no-restore (since we already restored) and identical flags
+
           dotnet publish "$CSPROJ" \
             -f "$TFM" \
             -c Release \
