@@ -3,14 +3,25 @@ using System.Collections.Concurrent;
 
 namespace OpenUtau.Core.Analysis {
     public class Hnsep {
+        public const string PackageId = "hnsep";
         public static Hnsep Instance { get; } = new Hnsep();
         public int SampleRate => 44100;
+
+        public static double[] PeriodicHann(int length) {
+            if (length <= 0) {
+                return Array.Empty<double>();
+            }
+            var window = new double[length];
+            for (int i = 0; i < length; i++) {
+                window[i] = 0.5 * (1.0 - Math.Cos(2.0 * Math.PI * i / length));
+            }
+            return window;
+        }
 
         public float[] Harmonic(float[] samples) {
             if (samples == null || samples.Length == 0) {
                 return Array.Empty<float>();
             }
-            // Lightweight harmonic separation fallback when ONNX hnsep model is absent on Android
             var harmonic = new float[samples.Length];
             harmonic[0] = samples[0];
             for (int i = 1; i < samples.Length - 1; i++) {
@@ -74,7 +85,6 @@ namespace OpenUtau.Core.Analysis {
         }
 
         public static double TenseRd(double rd, double tension) {
-            // Positive tension lowers Rd (more pressed/tense), negative raises Rd (more breathy)
             double factor = Math.Pow(2.0, -tension / 100.0);
             return Math.Clamp(rd * factor, 0.3, 2.7);
         }
