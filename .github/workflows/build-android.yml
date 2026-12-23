@@ -36,7 +36,7 @@ jobs:
           rm -f OpenUtauMobile-dev/OpenUtauMobile/ViewModels/NoteExtractionPopupViewModel.cs
           rm -f OpenUtauMobile-dev/OpenUtauMobile/Views/NoteExtractionPopup*
           sed -i '/NoteExtraction/d' OpenUtauMobile-dev/OpenUtauMobile/ViewModels/EditorViewModel.cs
-          sed -i 's/noteExtraction/new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })/g' OpenUtauMobile-dev/OpenUtauMobile/ViewModels/EditorViewModel.FloatingToolbar.cs
+          sed -i 's/noteExtraction/ReactiveUI.ReactiveCommand.Create(() => { })/g' OpenUtauMobile-dev/OpenUtauMobile/ViewModels/EditorViewModel.FloatingToolbar.cs
           rm -rf OpenUtauMobile-dev/**/obj OpenUtauMobile-dev/**/bin
 
       - name: Restore & Build Android APK
