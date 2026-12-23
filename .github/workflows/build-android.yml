@@ -33,6 +33,9 @@ jobs:
             -exec sed -i 's/android-aot-/android-/g' {} + \
             -exec sed -i '/<RunAOTCompilation>/d' {} +
           rm -rf OpenUtauMobile-dev/OpenUtauMobile/Services/NoteExtraction
+          rm -f OpenUtauMobile-dev/OpenUtauMobile/ViewModels/NoteExtractionPopupViewModel.cs
+          rm -f OpenUtauMobile-dev/OpenUtauMobile/Views/NoteExtractionPopup*
+          sed -i '/NoteExtraction/d' OpenUtauMobile-dev/OpenUtauMobile/ViewModels/EditorViewModel.cs
           rm -rf OpenUtauMobile-dev/**/obj OpenUtauMobile-dev/**/bin
 
       - name: Restore & Build Android APK
