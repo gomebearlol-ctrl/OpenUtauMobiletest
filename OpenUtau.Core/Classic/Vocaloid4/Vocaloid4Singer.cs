@@ -161,7 +161,7 @@ namespace OpenUtaire.Core.Classic.Vocaloid4 {
             }
         }
 
-        public override IList<string> Errors { get; set; }
+        public override List<string> Errors => errors;
 
         public override void FreeMemory() {
             Log.Information($"Freeing memory for Vocaloid 4 singer {Id}");
